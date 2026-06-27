@@ -5,3 +5,4 @@ tmpclaude-*
 server/*.db
 server/*.db-shm
 server/*.db-wal
+server/*.db-journal
