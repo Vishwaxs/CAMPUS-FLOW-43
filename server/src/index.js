@@ -28,9 +28,15 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', name: 'Campus Flow API', version: '1.0.0' });
 });
 
-app.listen(PORT, () => {
-  console.log(`\n  ╔══════════════════════════════════════╗`);
-  console.log(`  ║  CAMPUS FLOW API — v1.0.0             ║`);
-  console.log(`  ║  Running on http://localhost:${PORT}     ║`);
-  console.log(`  ╚══════════════════════════════════════╝\n`);
-});
+// Only start listening when this file is run directly (e.g. `npm start`),
+// not when it is imported (e.g. by the test suite).
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`\n  ╔══════════════════════════════════════╗`);
+    console.log(`  ║  CAMPUS FLOW API — v1.0.0             ║`);
+    console.log(`  ║  Running on http://localhost:${PORT}     ║`);
+    console.log(`  ╚══════════════════════════════════════╝\n`);
+  });
+}
+
+module.exports = app;
