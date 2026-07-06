@@ -1,7 +1,8 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 
-const DB_PATH = path.join(__dirname, '..', '..', 'campus_flow.db');
+// Allow an override (e.g. for tests) via DB_PATH; default to the repo-local file.
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, '..', '..', 'campus_flow.db');
 
 let db;
 

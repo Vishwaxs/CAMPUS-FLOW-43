@@ -8,9 +8,17 @@ function hashPassword(password) {
   return crypto.createHash('sha256').update(password).digest('hex');
 }
 
+// Normalize emails so account lookup is case- and whitespace-insensitive.
+// Without this, "Foo@Bar.com" at signup can't log in as "foo@bar.com", and
+// case-variant duplicate accounts can slip past the UNIQUE(email) constraint.
+function normalizeEmail(email) {
+  return typeof email === 'string' ? email.trim().toLowerCase() : email;
+}
+
 // POST /api/auth/signup
 router.post('/signup', (req, res) => {
-  const { email, password, name, role, department, year, interests } = req.body;
+  const { password, name, role, department, year, interests } = req.body;
+  const email = normalizeEmail(req.body.email);
 
   if (!email || !password || !name) {
     return res.status(400).json({ error: 'Email, password, and name are required' });
@@ -55,7 +63,8 @@ router.post('/signup', (req, res) => {
 
 // POST /api/auth/login
 router.post('/login', (req, res) => {
-  const { email, password } = req.body;
+  const { password } = req.body;
+  const email = normalizeEmail(req.body.email);
 
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required' });
