@@ -1,7 +1,27 @@
 const express = require('express');
 const { getDb } = require('../models/database');
+const { canManageEvent } = require('../lib/eventAuth');
 const { v4: uuidv4 } = require('uuid');
 const router = express.Router();
+
+// Enforce that the current user may manage `event`. Returns true when the
+// request may proceed; otherwise writes a 401/403 response and returns false.
+function ensureCanManageEvent(req, res, event) {
+  if (!req.user) {
+    res.status(401).json({ error: 'Authentication required' });
+    return false;
+  }
+  const db = getDb();
+  const roleUserIds = db
+    .prepare('SELECT user_id FROM event_roles WHERE event_id = ?')
+    .all(event.id)
+    .map((r) => r.user_id);
+  if (!canManageEvent(req.user, event, roleUserIds)) {
+    res.status(403).json({ error: 'You do not have permission to manage this event' });
+    return false;
+  }
+  return true;
+}
 
 // GET /api/events — list events with filters
 router.get('/', (req, res) => {
@@ -155,6 +175,7 @@ router.patch('/:slug', (req, res) => {
   const db = getDb();
   const event = db.prepare('SELECT * FROM events WHERE slug = ?').get(req.params.slug);
   if (!event) return res.status(404).json({ error: 'Event not found' });
+  if (!ensureCanManageEvent(req, res, event)) return;
 
   const allowed = ['title', 'description', 'short_description', 'event_type', 'status', 'department', 'start_date', 'end_date', 'venue', 'max_participants', 'tags', 'theme_config', 'enabled_modules', 'module_configs', 'cover_image'];
   const updates = [];
@@ -232,6 +253,7 @@ router.get('/:slug/registrations', (req, res) => {
   const db = getDb();
   const event = db.prepare('SELECT * FROM events WHERE slug = ?').get(req.params.slug);
   if (!event) return res.status(404).json({ error: 'Event not found' });
+  if (!ensureCanManageEvent(req, res, event)) return;
 
   const registrations = db.prepare(`
     SELECT r.*, u.name as user_name, u.email as user_email, u.department as user_department
@@ -248,6 +270,7 @@ router.post('/:slug/announcements', (req, res) => {
   const db = getDb();
   const event = db.prepare('SELECT * FROM events WHERE slug = ?').get(req.params.slug);
   if (!event) return res.status(404).json({ error: 'Event not found' });
+  if (!ensureCanManageEvent(req, res, event)) return;
 
   const { title, body, priority } = req.body;
   if (!title || !body) return res.status(400).json({ error: 'Title and body required' });
@@ -262,6 +285,7 @@ router.post('/:slug/schedule', (req, res) => {
   const db = getDb();
   const event = db.prepare('SELECT * FROM events WHERE slug = ?').get(req.params.slug);
   if (!event) return res.status(404).json({ error: 'Event not found' });
+  if (!ensureCanManageEvent(req, res, event)) return;
 
   const { title, description, start_time, end_time, venue, speaker, sort_order } = req.body;
   if (!title || !start_time) return res.status(400).json({ error: 'Title and start_time required' });
