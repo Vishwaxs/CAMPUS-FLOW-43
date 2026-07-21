@@ -2,6 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const { getDb } = require('../models/database');
+const { isValidEmail } = require('../lib/validateEmail');
 const router = express.Router();
 
 function hashPassword(password) {
@@ -14,6 +15,9 @@ router.post('/signup', (req, res) => {
 
   if (!email || !password || !name) {
     return res.status(400).json({ error: 'Email, password, and name are required' });
+  }
+  if (!isValidEmail(email)) {
+    return res.status(400).json({ error: 'Please provide a valid email address' });
   }
   if (password.length < 4) {
     return res.status(400).json({ error: 'Password must be at least 4 characters' });
