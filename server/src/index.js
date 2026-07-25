@@ -4,6 +4,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const { authMiddleware } = require('./middleware/auth');
+const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 const authRouter = require('./routes/auth');
 const usersRouter = require('./routes/users');
 const eventsRouter = require('./routes/events');
@@ -27,6 +28,11 @@ app.use('/api/platform', platformRouter);
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', name: 'Campus Flow API', version: '1.0.0' });
 });
+
+// JSON 404 for unmatched routes, then the centralized error handler.
+// These must be registered after all routes; the error handler must be last.
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 app.listen(PORT, () => {
   console.log(`\n  ╔══════════════════════════════════════╗`);
