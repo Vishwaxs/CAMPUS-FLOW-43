@@ -1,12 +1,8 @@
 const express = require('express');
-const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const { getDb } = require('../models/database');
+const { hashPassword, verifyPassword } = require('../lib/passwordHash');
 const router = express.Router();
-
-function hashPassword(password) {
-  return crypto.createHash('sha256').update(password).digest('hex');
-}
 
 // POST /api/auth/signup
 router.post('/signup', (req, res) => {
@@ -64,8 +60,21 @@ router.post('/login', (req, res) => {
   const db = getDb();
   const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
 
-  if (!user || user.password_hash !== hashPassword(password)) {
+  const check = user
+    ? verifyPassword(password, user.password_hash)
+    : { valid: false, needsUpgrade: false };
+
+  if (!user || !check.valid) {
     return res.status(401).json({ error: 'Invalid email or password' });
+  }
+
+  // Transparently migrate legacy unsalted SHA-256 hashes to salted scrypt
+  // on a successful login, so stored credentials are upgraded over time.
+  if (check.needsUpgrade) {
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(
+      hashPassword(password),
+      user.id
+    );
   }
 
   // Create session
