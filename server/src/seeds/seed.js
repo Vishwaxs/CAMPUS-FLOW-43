@@ -2,11 +2,7 @@ const { getDb } = require('../models/database');
 const { MODULES } = require('../config/modules');
 const { THEME_PRESETS } = require('../config/themes');
 const { v4: uuidv4 } = require('uuid');
-const crypto = require('crypto');
-
-function hashPassword(password) {
-  return crypto.createHash('sha256').update(password).digest('hex');
-}
+const { hashPassword } = require('../lib/passwordHash');
 
 // All demo users use this password
 const DEMO_PASSWORD = 'pass123';
