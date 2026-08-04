@@ -2,10 +2,20 @@ const express = require('express');
 const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const { getDb } = require('../models/database');
+const { sessionExpiry } = require('../lib/session');
 const router = express.Router();
 
 function hashPassword(password) {
   return crypto.createHash('sha256').update(password).digest('hex');
+}
+
+// Create a session token with a bounded lifetime and return the token.
+function createSession(db, userId) {
+  const token = uuidv4();
+  db.prepare(
+    'INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)'
+  ).run(token, userId, sessionExpiry());
+  return token;
 }
 
 // POST /api/auth/signup
@@ -42,8 +52,7 @@ router.post('/signup', (req, res) => {
   );
 
   // Create session
-  const token = uuidv4();
-  db.prepare('INSERT INTO sessions (token, user_id) VALUES (?, ?)').run(token, id);
+  const token = createSession(db, id);
 
   const user = db.prepare(
     'SELECT id, email, name, role, department, year, interests, engagement_score, created_at FROM users WHERE id = ?'
@@ -69,8 +78,7 @@ router.post('/login', (req, res) => {
   }
 
   // Create session
-  const token = uuidv4();
-  db.prepare('INSERT INTO sessions (token, user_id) VALUES (?, ?)').run(token, user.id);
+  const token = createSession(db, user.id);
 
   const safeUser = {
     id: user.id, email: user.email, name: user.name, role: user.role,
