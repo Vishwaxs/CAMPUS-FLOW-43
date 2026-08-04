@@ -33,11 +33,12 @@ function initSchema(db) {
       updated_at TEXT DEFAULT (datetime('now'))
     );
 
-    -- Sessions: token-based auth
+    -- Sessions: token-based auth (expires_at bounds each token's lifetime)
     CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,
       created_at TEXT DEFAULT (datetime('now')),
+      expires_at TEXT,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
@@ -201,7 +202,25 @@ function initSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_registrations_user ON registrations(user_id);
     CREATE INDEX IF NOT EXISTS idx_participation_user ON participation_log(user_id);
     CREATE INDEX IF NOT EXISTS idx_participation_year ON participation_log(academic_year);
+    CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
   `);
+
+  migrateSessionExpiry(db);
+}
+
+// Idempotent migration: databases created before session expiry was added
+// have a `sessions` table without the `expires_at` column. Add it, then
+// backfill existing rows from their `created_at` so no session is left with a
+// NULL expiry (which the auth layer treats as expired / fail-closed).
+function migrateSessionExpiry(db) {
+  const columns = db.prepare('PRAGMA table_info(sessions)').all();
+  const hasExpiresAt = columns.some((c) => c.name === 'expires_at');
+  if (!hasExpiresAt) {
+    db.exec('ALTER TABLE sessions ADD COLUMN expires_at TEXT');
+  }
+  db.exec(
+    "UPDATE sessions SET expires_at = datetime(created_at, '+7 days') WHERE expires_at IS NULL"
+  );
 }
 
 module.exports = { getDb };

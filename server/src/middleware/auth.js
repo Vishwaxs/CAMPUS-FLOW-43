@@ -1,4 +1,5 @@
 const { getDb } = require('../models/database');
+const { isSessionExpired } = require('../lib/session');
 
 // Token-based auth middleware — looks up Bearer token in sessions table
 function authMiddleware(req, res, next) {
@@ -11,7 +12,7 @@ function authMiddleware(req, res, next) {
   const token = authHeader.slice(7);
   const db = getDb();
   const session = db.prepare(`
-    SELECT u.* FROM sessions s
+    SELECT u.*, s.expires_at AS session_expires_at FROM sessions s
     JOIN users u ON u.id = s.user_id
     WHERE s.token = ?
   `).get(token);
@@ -21,6 +22,15 @@ function authMiddleware(req, res, next) {
     return next();
   }
 
+  // Reject expired tokens and purge them so the table doesn't accumulate
+  // dead sessions. An expired token is treated as if it were never presented.
+  if (isSessionExpired(session.session_expires_at)) {
+    db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+    req.user = null;
+    return next();
+  }
+
+  delete session.session_expires_at;
   session.interests = JSON.parse(session.interests || '[]');
   delete session.password_hash;
   req.user = session;
