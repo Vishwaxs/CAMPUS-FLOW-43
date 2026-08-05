@@ -1,5 +1,6 @@
 const express = require('express');
 const { getDb } = require('../models/database');
+const { requireRole } = require('../middleware/auth');
 const { MODULES } = require('../config/modules');
 const { THEME_PRESETS } = require('../config/themes');
 const router = express.Router();
@@ -17,8 +18,8 @@ router.get('/themes', (req, res) => {
   res.json(THEME_PRESETS);
 });
 
-// GET /api/platform/stats — platform-wide analytics
-router.get('/stats', (req, res) => {
+// GET /api/platform/stats — platform-wide analytics (admin only)
+router.get('/stats', requireRole('admin'), (req, res) => {
   const db = getDb();
   const totalUsers = db.prepare('SELECT COUNT(*) as count FROM users').get().count;
   const totalEvents = db.prepare('SELECT COUNT(*) as count FROM events').get().count;
